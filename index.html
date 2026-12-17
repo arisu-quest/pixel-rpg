@@ -27,20 +27,38 @@ const MAP=[
 "#~~~..P..#",
 "#........#",
 "##########"];
+// 第二关：魔王城  G 城门(营业时间) S 告示牌 I 蓝色冰棒 W 城墙 K 魔王办公桌
+const MAP2=[
+"WWWWWWWWWW",
+"W...K....W",
+"W........W",
+"W.I....I.W",
+"WWWWGWWWWW",
+"#..S.....#",
+"#..I.....#",
+"#........#",
+"##########"];
 let map=MAP.map(r=>r.split(''));
+let level=1,clock=8*60+55;
 let S={x:4,y:7,hp:20,max:20,pot:0,days:0,talked:false,mode:'walk',boss:{hp:30},queue:[],won:false,lose:false};
 const T=16;
 function px(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
 function drawTile(ch,x,y){
  const X=x*T,Y=y*T;
  px(X,Y,T,T,'#3a8c3a'); px(X+3,Y+5,1,1,'#5c5');px(X+11,Y+10,1,1,'#5c5');
+ if(level==2&&y<4){px(X,Y,T,T,'#4a2a3a');px(X,Y+15,T,1,'#3a1a2a');px(X+15,Y,1,T,'#3a1a2a')}
+ if(ch=='W'){px(X,Y,T,T,'#666');px(X,Y+7,T,1,'#444');px(X+7,Y,1,7,'#444');px(X+3,Y+8,1,8,'#444')}
+ if(ch=='G'){px(X,Y,T,T,'#666');px(X+2,Y+2,12,14,clock>=540&&clock<1080?'#222':'#6b3e1e');px(X+7,Y+4,2,12,'#000')}
+ if(ch=='S'){px(X+7,Y+8,2,8,'#6b3e1e');px(X+2,Y+2,12,7,'#c96');px(X+4,Y+4,8,1,'#000');px(X+4,Y+6,6,1,'#000')}
+ if(ch=='I'){px(X+7,Y+11,2,4,'#dca');px(X+5,Y+3,6,9,'#3cf');px(X+6,Y+4,2,6,'#bff')}
+ if(ch=='K'){px(X+1,Y+8,14,6,'#6b3e1e');px(X+3,Y+5,5,3,'#fff');px(X+4,Y+6,3,1,'#000')}
  if(ch=='#'){px(X+6,Y+11,4,5,'#6b3e1e');px(X+2,Y+2,12,10,'#1d5e2a');px(X+4,Y+3,4,3,'#2f8a3c')}
  if(ch=='~'||ch=='F'){px(X,Y,T,T,'#2a5fd0');px(X+2,Y+4,5,1,'#8cf');px(X+9,Y+10,5,1,'#8cf')}
  if(ch=='F'){px(X+7,Y+7,2,2,'#f44');px(X+8,Y,1,7,'#ddd')}
  if(ch=='P'){px(X+6,Y+3,4,2,'#a86');px(X+5,Y+5,6,8,'#e33');px(X+6,Y+6,2,2,'#fbb')} // 药水
  if(ch=='V'){px(X+5,Y+2,6,5,'#fc9');px(X+4,Y+1,8,2,'#a52');px(X+4,Y+7,8,7,'#962');px(X+6,Y+4,1,1,'#000');px(X+9,Y+4,1,1,'#000')}
  if(ch=='C'){px(X+2,Y+2,12,14,'#555');px(X+5,Y+7,6,9,'#222')}
- if(ch=='B'&&!S.won){px(X+2,Y+3,12,12,'#423');px(X+3,Y+1,2,3,'#ccc');px(X+11,Y+1,2,3,'#ccc');px(X+5,Y+7,2,2,'#f00');px(X+9,Y+7,2,2,'#f00');px(X+5,Y+11,6,1,'#fff')}
+ if(ch=='B'&&!S.won&&level==1){px(X+2,Y+3,12,12,'#423');px(X+3,Y+1,2,3,'#ccc');px(X+11,Y+1,2,3,'#ccc');px(X+5,Y+7,2,2,'#f00');px(X+9,Y+7,2,2,'#f00');px(X+5,Y+11,6,1,'#fff')}
 }
 function drawHero(){
  const X=S.x*T,Y=S.y*T;
@@ -52,8 +70,10 @@ function drawHero(){
  px(X+12,Y+6,4,3,'#aaa');px(X+15,Y+7,1,1,'#4ff'); // 光之剑
 }
 function hud(){px(0,0,160,9,'rgba(0,0,0,.7)');g.fillStyle='#fff';g.font='7px monospace';
+ if(level==2){const h=Math.floor(clock/60),m=clock%60;g.fillText('HP '+S.hp+'/'+S.max+' 冰棒x'+S.ice+' '+h+':'+(m<10?'0':'')+m,2,7);return}
  g.fillText('HP '+S.hp+'/'+S.max+'  药水x'+S.pot+'  钓鱼'+S.days+'天',2,7)}
 function drawBattle(){
+ if(level==2)return drawBattle2();
  px(0,0,160,144,'#102');
  for(let i=0;i<20;i++)px((i*37)%160,(i*53)%80,1,1,'#fff');
  // 大魔王
@@ -66,13 +86,71 @@ function drawBattle(){
  const opts=['光之剑','喝药水','钓鱼'];
  opts.forEach((o,i)=>{g.fillStyle=i==sel?'#4ff':'#fff';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
 }
+function drawBattle2(){
+ px(0,0,160,144,'#211');
+ px(0,64,160,2,'#533');
+ if(S.meeting){ // 魔王去开会了，桌上只有纸条
+  px(50,40,60,22,'#6b3e1e');px(64,26,32,16,'#ffd');g.fillStyle='#000';g.font='7px monospace';g.fillText('马上就好',66,37);
+  px(30,70,100,8,'#333');px(31,71,Math.floor(98*S.prog/100),6,'#4cf');g.fillStyle='#fff';g.fillText('会议进度 '+S.prog+'%',50,86);
+ }else{
+  px(56,20,48,44,'#423');px(60,10,8,14,'#ccc');px(92,10,8,14,'#ccc');px(68,34,8,6,'#f00');px(86,34,8,6,'#f00');px(70,52,20,3,'#fff');
+  px(76,58,8,10,'#36f'); // 魔王的领带（上班中）
+  g.fillStyle='#fff';g.font='8px monospace';g.fillText('魔王 HP '+S.boss.hp,50,82);
+ }
+ g.fillStyle='#fff';g.font='8px monospace';g.fillText('爱丽丝 HP '+S.hp+'/'+S.max,46,98);
+ const opts=S.meeting?['等待','吃冰棒','钓鱼']:['光之剑','吃冰棒','钓鱼'];
+ opts.forEach((o,i)=>{g.fillStyle=i==sel?'#4ff':'#fff';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
+}
+function battle2(){
+ let t;
+ if(sel==1){if(!S.ice){say('没有冰棒了……！');return}S.ice--;S.hp=Math.min(S.max,S.hp+15);
+  const f=['……是汽水味！','……是薄荷味？不对，像天空的味道。','……说不出来，但是很蓝！'];
+  t='吃下蓝色冰棒！HP回复15。\n味道'+f[S.iceEaten++%3];
+  if(S.meeting){say(t);return}}
+ else if(sel==2){
+  if(S.meeting){say('爱丽丝在空荡荡的魔王办公室钓鱼……\n什么也没钓到。纸条在风里晃。');return}
+  t='爱丽丝在魔王面前钓起了鱼……\n魔王：「上班时间请不要钓鱼。」';
+ }
+ else if(S.meeting){
+  S.waits++;
+  if(S.waits==1){S.prog=99;say('等待中……\n会议进度一下子跳到了 99%！');}
+  else if(S.waits<4){say('等待中……\n会议进度：99%。\n（这 1% 真难打……）');}
+  else{S.meeting=false;S.prog=100;say('会议进度：100%！\n魔王回来了：「久等了。刚才说到哪了？」\n战斗继续！');}
+  return}
+ else{
+  const d=4+Math.floor(Math.random()*5)+S.days;S.boss.hp=Math.max(0,S.boss.hp-d);t='光啊！光之剑造成了'+d+'点伤害！';
+  if(!S.metDone&&S.boss.hp<=20){S.metDone=true;S.meeting=true;S.prog=12;sel=0;
+   say(t+'\n魔王看了看手表：「啊，要开会了。」\n魔王留下一张纸条离开了：「马上就好」');return}
+  if(S.boss.hp<=0){S.won=true;S.mode='walk';say(t+'\n魔王：「……今天就当加班了。」\n魔王被打倒了！第二关通关！');return}
+ }
+ const e=4+Math.floor(Math.random()*5);S.hp-=e;t+='\n魔王的反击！受到'+e+'点伤害。';
+ if(S.hp<=0){S.hp=0;S.lose=true;S.mode='walk';t+='\n爱丽丝倒下了……\n魔王：「明天9点再来吧。」'}
+ say(t);
+}
+function startLevel2(){
+ level=2;map=MAP2.map(r=>r.split(''));clock=8*60+55;
+ Object.assign(S,{x:4,y:7,hp:S.max,ice:0,iceEaten:0,mode:'walk',boss:{hp:40},won:false,lose:false,meeting:false,metDone:false,waits:0,prog:0});
+ say('第二关：魔王城\n第一关的魔王说，它的上司在这座城里上班。\n先看看城门口的告示牌吧。');
+}
+function walk2(dx,dy){
+ const nx=S.x+dx,ny=S.y+dy,ch=map[ny][nx];
+ if(ch=='#'||ch=='W')return;
+ if(ch=='S'){say('告示牌：「魔王城 营业时间 9:00-18:00\n勇者请排队，叫号入场。」');return}
+ if(ch=='G'){
+  if(clock<540){say('城门还没开。现在是'+Math.floor(clock/60)+':'+String(clock%60).padStart(2,'0')+'。\n爱丽丝排在队伍第一位！（走动会让时间过去）');return}
+  S.x=nx;S.y=ny-1;say('「1号勇者，请进。」\n城门开了！');return}
+ if(ch=='K'){S.mode='battle';sel=0;say('魔王（上班中）出现了！\n魔王：「请问有预约吗？……算了，开始吧。」');return}
+ S.x=nx;S.y=ny;clock+=1;
+ if(ch=='I'){map[ny][nx]='.';S.ice++;say('爱丽丝获得了蓝色冰棒！\n（回复 HP。味道……未知）')}
+ else say(clock==540?'远处传来钟声：九点了，城门开了！':'');
+}
 let sel=0;
 function say(t){M.textContent=t}
 function draw(){
  if(S.mode=='battle'){drawBattle();return}
  for(let y=0;y<9;y++)for(let x=0;x<10;x++)drawTile(map[y][x],x,y);
  drawHero();hud();
- if(S.won){px(20,50,120,40,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText('第一关 CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82)}
+ if(S.won){px(20,50,120,40,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText(level==1?'第一关 CLEAR!':'第二关 CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82);g.fillStyle='#fff';g.font='7px monospace';g.fillText(level==1?'按A进入第二关':'敬请期待第三关',50,88)}
  if(S.lose){px(20,50,120,40,'#000');g.fillStyle='#f66';g.font='10px monospace';g.fillText('GAME OVER',50,68);g.fillStyle='#fff';g.font='7px monospace';g.fillText('按A再来一局',52,82)}
 }
 function walk(dx,dy){
@@ -105,17 +183,18 @@ function battle(){
  say(t);
 }
 function key(k){
- if(S.lose){if(k==' '||k=='Enter'){location.reload()}return}
+ if(S.lose){if(k==' '||k=='Enter'){location.hash=level==2?'#2':'';location.reload()}return}
  if(S.mode=='battle'){
   if(k=='ArrowLeft')sel=(sel+2)%3;if(k=='ArrowRight')sel=(sel+1)%3;
-  if(k==' '||k=='Enter')battle();
- }else if(!S.won){
-  if(k=='ArrowUp')walk(0,-1);if(k=='ArrowDown')walk(0,1);if(k=='ArrowLeft')walk(-1,0);if(k=='ArrowRight')walk(1,0);
+  if(k==' '||k=='Enter')(level==2?battle2:battle)();
+ }else if(S.won){if(level==1&&(k==' '||k=='Enter'))startLevel2();
+ }else{const w=level==2?walk2:walk;
+  if(k=='ArrowUp')w(0,-1);if(k=='ArrowDown')w(0,1);if(k=='ArrowLeft')w(-1,0);if(k=='ArrowRight')w(1,0);
  }
  draw();
 }
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){e.preventDefault();key(e.key)}});
 document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>key(b.dataset.k));
-say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
+if(location.hash=='#2'){S.max=35;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
 draw();
 </script></body></html>
