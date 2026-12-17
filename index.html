@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>勇者爱丽丝与很有耐心的魔王</title>
+<style>
+body{margin:0;background:#111;color:#fff;font-family:monospace;display:flex;flex-direction:column;align-items:center}
+canvas{image-rendering:pixelated;width:min(96vw,640px);border:4px solid #4cf;margin-top:8px;touch-action:none}
+#msg{width:min(96vw,640px);min-height:64px;background:#002;border:3px solid #fff;padding:8px;box-sizing:border-box;margin-top:6px;white-space:pre-line}
+#pad{display:grid;grid-template-columns:repeat(3,56px);gap:4px;margin:8px}
+#pad button{height:48px;font-size:20px;background:#235;color:#fff;border:2px solid #4cf;border-radius:6px}
+</style></head><body>
+<canvas id="c" width="160" height="144"></canvas>
+<div id="msg"></div>
+<div id="pad"><span></span><button data-k="ArrowUp">↑</button><span></span>
+<button data-k="ArrowLeft">←</button><button data-k=" ">A</button><button data-k="ArrowRight">→</button>
+<span></span><button data-k="ArrowDown">↓</button><span></span></div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),M=document.getElementById('msg');
+// 地图 10x9 格，16px
+// # 树 ~ 水 . 草 P 药水 V 村民 F 钓鱼点 B 魔王 C 城门
+const MAP=[
+"##########",
+"#..V...#C#",
+"#.P....#.#",
+"#......#B#",
+"#~~~...#.#",
+"#~~F.....#",
+"#~~~..P..#",
+"#........#",
+"##########"];
+let map=MAP.map(r=>r.split(''));
+let S={x:4,y:7,hp:20,max:20,pot:0,days:0,talked:false,mode:'walk',boss:{hp:30},queue:[],won:false,lose:false};
+const T=16;
+function px(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function drawTile(ch,x,y){
+ const X=x*T,Y=y*T;
+ px(X,Y,T,T,'#3a8c3a'); px(X+3,Y+5,1,1,'#5c5');px(X+11,Y+10,1,1,'#5c5');
+ if(ch=='#'){px(X+6,Y+11,4,5,'#6b3e1e');px(X+2,Y+2,12,10,'#1d5e2a');px(X+4,Y+3,4,3,'#2f8a3c')}
+ if(ch=='~'||ch=='F'){px(X,Y,T,T,'#2a5fd0');px(X+2,Y+4,5,1,'#8cf');px(X+9,Y+10,5,1,'#8cf')}
+ if(ch=='F'){px(X+7,Y+7,2,2,'#f44');px(X+8,Y,1,7,'#ddd')}
+ if(ch=='P'){px(X+6,Y+3,4,2,'#a86');px(X+5,Y+5,6,8,'#e33');px(X+6,Y+6,2,2,'#fbb')} // 药水
+ if(ch=='V'){px(X+5,Y+2,6,5,'#fc9');px(X+4,Y+1,8,2,'#a52');px(X+4,Y+7,8,7,'#962');px(X+6,Y+4,1,1,'#000');px(X+9,Y+4,1,1,'#000')}
+ if(ch=='C'){px(X+2,Y+2,12,14,'#555');px(X+5,Y+7,6,9,'#222')}
+ if(ch=='B'&&!S.won){px(X+2,Y+3,12,12,'#423');px(X+3,Y+1,2,3,'#ccc');px(X+11,Y+1,2,3,'#ccc');px(X+5,Y+7,2,2,'#f00');px(X+9,Y+7,2,2,'#f00');px(X+5,Y+11,6,1,'#fff')}
+}
+function drawHero(){
+ const X=S.x*T,Y=S.y*T;
+ px(X+3,Y+1,10,12,'#1a1d3a'); // 长发
+ px(X+5,Y+3,6,5,'#fdd'); px(X+6,Y+5,1,1,'#28f');px(X+9,Y+5,1,1,'#28f');
+ px(X+5,Y+2,6,1,'#36f'); // 发箍
+ px(X+5,Y+8,6,5,'#fff');px(X+7,Y+8,2,3,'#36f');px(X+5,Y+13,6,2,'#223');
+ px(X+4,Y-2,8,1,'#4ff'); // 光环
+ px(X+12,Y+6,4,3,'#aaa');px(X+15,Y+7,1,1,'#4ff'); // 光之剑
+}
+function hud(){px(0,0,160,9,'rgba(0,0,0,.7)');g.fillStyle='#fff';g.font='7px monospace';
+ g.fillText('HP '+S.hp+'/'+S.max+'  药水x'+S.pot+'  钓鱼'+S.days+'天',2,7)}
+function drawBattle(){
+ px(0,0,160,144,'#102');
+ for(let i=0;i<20;i++)px((i*37)%160,(i*53)%80,1,1,'#fff');
+ // 大魔王
+ px(56,20,48,44,'#423');px(60,10,8,14,'#ccc');px(92,10,8,14,'#ccc');px(68,34,8,6,'#f00');px(86,34,8,6,'#f00');px(70,52,20,3,'#fff');
+ // 小渔具（魔王也在等）
+ px(108,40,2,24,'#a86');
+ g.fillStyle='#fff';g.font='8px monospace';
+ g.fillText('魔王 HP '+S.boss.hp,50,78);
+ g.fillText('爱丽丝 HP '+S.hp+'/'+S.max,46,92);
+ const opts=['光之剑','喝药水','钓鱼'];
+ opts.forEach((o,i)=>{g.fillStyle=i==sel?'#4ff':'#fff';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
+}
+let sel=0;
+function say(t){M.textContent=t}
+function draw(){
+ if(S.mode=='battle'){drawBattle();return}
+ for(let y=0;y<9;y++)for(let x=0;x<10;x++)drawTile(map[y][x],x,y);
+ drawHero();hud();
+ if(S.won){px(20,50,120,40,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText('第一关 CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82)}
+ if(S.lose){px(20,50,120,40,'#000');g.fillStyle='#f66';g.font='10px monospace';g.fillText('GAME OVER',50,68);g.fillStyle='#fff';g.font='7px monospace';g.fillText('按A再来一局',52,82)}
+}
+function walk(dx,dy){
+ const nx=S.x+dx,ny=S.y+dy,ch=map[ny][nx];
+ if(ch=='#'||ch=='~'||ch=='F')return interact(ch);
+ if(ch=='V'){return interact(ch)}
+ if(ch=='C'){say('城门锁着。……先去打倒魔王吧！');return}
+ if(ch=='B'&&!S.won){
+   if(!S.talked){say('魔王：「哼，没听村民说完就来了？」\n（先去和村民说说话吧）');return}
+   S.mode='battle';sel=0;say('魔王出现了！\n魔王：「勇者啊……你鱼钓完了吗？」');return}
+ S.x=nx;S.y=ny;
+ if(ch=='P'){map[ny][nx]='.';S.pot++;say('爱丽丝获得了药水！（回复 HP 的红色瓶子）')}
+ else say('');
+}
+function interact(ch){
+ if(ch=='V'){S.talked=true;say('村民：「魔王马上就要毁灭世界了！」\n爱丽丝：「明白！但爱丽丝先钓三天鱼。」\n（左下的湖边可以钓鱼）')}
+ else if(ch=='F'){
+  if(S.days>=3){say('已经钓满三天了，鱼篓满满！魔王……应该还在等吧？');return}
+  S.days++;S.max+=5;S.hp=S.max;
+  say('钓鱼第'+S.days+'天……钓到了一条大鱼！\n最大HP+5，HP全回复。'+(S.days==3?'\n远处传来魔王的声音：「……我还在等哦。」':''))}
+}
+function battle(){
+ if(sel==0){const d=4+Math.floor(Math.random()*5)+S.days;S.boss.hp=Math.max(0,S.boss.hp-d);
+  var t='光啊！光之剑造成了'+d+'点伤害！'}
+ else if(sel==1){if(!S.pot){say('没有药水了……！');return}S.pot--;S.hp=Math.min(S.max,S.hp+12);var t='喝下药水，HP回复了！'}
+ else {var t='爱丽丝在魔王面前钓起了鱼……\n魔王：「……我等。」（魔王这回合什么也没做）';say(t);return}
+ if(S.boss.hp<=0){S.won=true;S.mode='walk';map[3][8]='.';say(t+'\n魔王：「这么久的等待……值得了。」\n魔王被打倒了！第一关通关！');return}
+ const e=3+Math.floor(Math.random()*5);S.hp-=e;t+='\n魔王的反击！受到'+e+'点伤害。';
+ if(S.hp<=0){S.hp=0;S.lose=true;S.mode='walk';t+='\n爱丽丝倒下了……\n魔王：「下次记得多钓几天鱼。」'}
+ say(t);
+}
+function key(k){
+ if(S.lose){if(k==' '||k=='Enter'){location.reload()}return}
+ if(S.mode=='battle'){
+  if(k=='ArrowLeft')sel=(sel+2)%3;if(k=='ArrowRight')sel=(sel+1)%3;
+  if(k==' '||k=='Enter')battle();
+ }else if(!S.won){
+  if(k=='ArrowUp')walk(0,-1);if(k=='ArrowDown')walk(0,1);if(k=='ArrowLeft')walk(-1,0);if(k=='ArrowRight')walk(1,0);
+ }
+ draw();
+}
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){e.preventDefault();key(e.key)}});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>key(b.dataset.k));
+say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
+draw();
+</script></body></html>
