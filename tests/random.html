@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>running</title>
+<!-- 随机战斗测试。种子由测试注入到游戏的 Math.random，index.html 不需要改动。
+ ?seeds=N 改种子数量；?seed=K 只跑一个种子（复现失败用）。
+ 命令行：chromium --headless --allow-file-access-from-files --virtual-time-budget=600000 --dump-dom "file://$PWD/tests/random.html" -->
+<pre id="out">running</pre>
+<iframe id="game" width="700" height="600"></iframe>
+<script>
+const frame=document.getElementById('game'),args=new URLSearchParams(location.search);
+const SEEDS=args.has('seed')?[+args.get('seed')]:Array.from({length:+(args.get('seeds')||100)},(_,i)=>i+1);
+const A=' ',D={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function assert(ok,label){if(!ok)throw Error(label+' | '+(w?JSON.stringify(state())+' | '+msg():''))}
+function mulberry32(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+let w=null,rng,loads=0,cover;
+const S=()=>w.eval('S'),map=()=>w.eval('map'),sel=()=>w.eval('sel'),key=k=>w.key(k);
+const msg=()=>w.document.getElementById('msg').textContent;
+// 完整快照：S 的每个字段、地图、关卡、时钟、菜单光标
+const state=()=>JSON.parse(w.eval('JSON.stringify({S,map:map.map(r=>r.join("")),level,clock,sel})'));
+// 等 iframe 加载完，再把同一条随机序列接上（reload 会还原 Math.random）
+function loaded(trigger){return new Promise((ok,no)=>{
+ const timer=setTimeout(()=>no(Error('游戏没有重新加载')),10000);
+ frame.onload=()=>{clearTimeout(timer);frame.onload=null;w=frame.contentWindow;w.Math.random=()=>rng();ok()};
+ trigger()})}
+const open=()=>loaded(()=>{frame.src='../index.html?run='+(++loads)});
+
+function find(ch){for(let y=0;y<9;y++)for(let x=0;x<10;x++)if(map()[y][x]===ch)return[x,y];return null}
+function go(ch,pass){ // 走到最近一个能到的 ch 旁边，再朝它按一下
+ const q=[[S().x,S().y,[]]],seen={};
+ while(q.length){const [x,y,p]=q.shift();
+  for(const k in D){const nx=x+D[k][0],ny=y+D[k][1];
+   const c=(map()[ny]||[])[nx];if(c===ch){p.concat(k).forEach(key);return}
+   if(!c||!pass.includes(c)||seen[nx+','+ny])continue;
+   seen[nx+','+ny]=1;q.push([nx,ny,p.concat(k)])}}
+ throw Error('走不到 '+ch)}
+function choose(n){while(sel()!==n)key('ArrowRight');key(A)}
+
+// 出一招并核对这一回合的数值
+function turn(n){
+ const a=state(),lv=a.level,s=a.S,item=lv===1?'pot':'ice',meeting=!!s.meeting;choose(n);
+ const b=state().S,dealt=s.boss.hp-b.boss.hp;let gain=0,counter=true;
+ if(n===0&&!meeting){
+  const d=+/造成了(\d+)点/.exec(msg())[1],roll=d-s.days;
+  assert(roll>=4&&roll<=8&&dealt===Math.min(d,s.boss.hp),'L'+lv+' 光之剑伤害');
+  cover.hit[lv].add(roll);counter=!b.won&&!b.meeting;
+  assert(b.won===(b.boss.hp===0),'L'+lv+' 魔王倒下才算通关');
+ }else{
+  assert(dealt===0,'L'+lv+' 没出剑时魔王不掉血');
+  if(n===1&&s[item]){gain=Math.min(s.max-s.hp,lv===1?12:15);counter=!meeting;assert(b[item]===s[item]-1,'道具应减 1')}
+  else{counter=n===2&&lv===2&&!meeting;assert(b[item]===s[item],'道具不应变化')}
+ }
+ if(n!==1)assert(b[item]===s[item],'道具不应变化');
+ if(counter){
+  const e=+/受到(\d+)点/.exec(msg())[1],lo=lv===1?3:4;
+  assert(e>=lo&&e<=lo+4,'L'+lv+' 反击伤害');cover.counter[lv].add(e);
+  assert(b.hp===Math.max(0,s.hp+gain-e),'L'+lv+' 反击后 HP');
+ }else assert(b.hp===s.hp+gain,'L'+lv+' 没有反击时 HP');
+ assert(b.lose===(b.hp===0),'L'+lv+' HP 归零才算失败');
+ assert(b.mode===(b.won||b.lose?'walk':'battle'),'L'+lv+' 战斗模式');
+ if(lv===2&&b.metDone&&!s.metDone)cover.meetings++;
+}
+function fight(policy){for(let i=0;S().mode==='battle';i++){assert(i<200,'战斗没有结束');turn(policy(S()))}}
+
+// 失败画面：方向键无效，按 A / Enter 后必须和刚进这一关时完全一样
+async function retry(initial,lv){
+ const dead=state();Object.keys(D).forEach(key);
+ assert(same(state(),dead),'L'+lv+' 失败画面不响应方向键');
+ const k=cover.losses[lv]++%2?'Enter':A;
+ if(lv===2){cover.lossAfterMeeting+=dead.S.metDone;cover.lossAfterIce+=dead.S.iceEaten>0}
+ if(lv===1)await loaded(()=>key(k));else key(k);
+ assert(same(state(),initial),'L'+lv+' 重试后状态应等于初始状态 '+JSON.stringify(initial));
+}
+
+async function level1(days,careful){
+ const initial=state();
+ assert(initial.level===1&&initial.S.hp===20&&initial.S.max===20&&initial.S.pot===0&&initial.S.days===0,'L1 初始状态');
+ for(let n=0;;n++){
+  assert(n<60,'L1 重试 60 次还没通关');
+  const items=careful||n>0; // 莽撞路线第一次不拿药水，输了以后才准备
+  go('V','.');for(let i=0;i<days;i++)go('F','.');
+  if(items)while(find('P'))go('P','.');
+  assert(S().hp===20+5*days&&S().max===20+5*days&&S().pot===(items?2:0),'L1 战前状态');
+  go('B','.P');fight(s=>items&&s.hp<=7&&s.pot?1:0);
+  if(S().won)return n;
+  await retry(initial,1);
+ }}
+async function level2(days,careful){
+ const initial=state(),s=initial.S;
+ assert(initial.level===2&&s.days===days&&s.max===20+5*days&&s.hp===s.max&&s.boss.hp===40&&s.ice===0&&initial.clock===535,'L2 初始状态');
+ for(let n=0;;n++){
+  assert(n<60,'L2 重试 60 次还没通关');
+  const ice=careful?3:[0,1][n]??3; // 莽撞路线：先不带冰棒，再只带城外那根，最后带齐
+  if(ice)go('I','.');
+  while(w.eval('clock')<540){key('ArrowRight');key('ArrowLeft')}
+  go('G','.I');assert(S().y===3,'L2 进城');
+  if(ice===3)while(find('I'))go('I','.');
+  assert(S().ice===ice,'L2 冰棒数量');
+  go('K','.I');
+  fight(s=>s.ice&&(ice===1||s.hp<=8||s.meeting&&s.hp<=s.max-15)?1:0);
+  if(S().won)return n;
+  await retry(initial,2);
+ }}
+function level3(days,pick){ // 第三关没有伤害，随机乱选也必须能通关
+ assert(w.eval('level')===3&&S().hp===20+5*days&&S().days===days&&!S().won,'L3 初始状态');
+ const hp=S().hp;
+ const play=()=>{for(let i=0;S().mode==='battle';i++){assert(i<500,'L3 没有结束');choose(Math.floor(pick()*3));assert(S().hp===hp&&!S().lose,'L3 不应受伤')}};
+ go('N','.L');go('L','.');assert(S().readNote&&S().shell===1,'L3 告示和贝壳');
+ go('R','.');play();assert(!find('R')&&S().crabLove===3,'L3 螃蟹让路');
+ go('D','.');play();assert(S().won&&S().fishTogether===3,'L3 通关');
+}
+async function run(seed,days,careful){
+ rng=mulberry32(seed);await open();
+ const l1=await level1(days,careful);key(A);
+ const l2=await level2(days,careful);key(A);
+ level3(days,mulberry32(seed^0x5eed));
+ return[l1,l2,S().hp,S().dance];
+}
+function reset(){cover={hit:{1:new Set,2:new Set},counter:{1:new Set,2:new Set},losses:{1:0,2:0},meetings:0,lossAfterMeeting:0,lossAfterIce:0}}
+
+(async()=>{
+ const results=[],full=SEEDS.length>=100;
+ const check=(ok,label)=>results.push((ok?'PASS ':'FAIL ')+label);
+ async function suite(label,daysOf,careful,after){
+  reset();const bad=[];let clean=0;
+  for(const seed of SEEDS){
+   try{const r=await run(seed,daysOf(seed),careful);if(r[0]+r[1]===0)clean++}
+   catch(e){bad.push('  种子 '+seed+'（钓鱼 '+daysOf(seed)+' 天）：'+e.message)}
+  }
+  check(!bad.length,label+'：'+(SEEDS.length-bad.length)+'/'+SEEDS.length+' 个种子三关通关');
+  results.push(...bad.slice(0,5));after(clean);
+ }
+ const all=s=>[1,2].every(l=>s[l].size===5);
+ try{
+  await suite('稳妥路线（钓满 3 天+道具）',()=>3,true,clean=>{
+   check(clean===SEEDS.length,'稳妥路线一次都不输：'+clean+'/'+SEEDS.length);
+   if(full)check(all(cover.hit)&&all(cover.counter),'两关的攻击、反击各 5 档伤害都出现过');
+  });
+  await suite('莽撞路线（钓鱼 0~2 天，输了就重试）',s=>s%3,false,()=>{
+   const c=cover,info='L1 失败重试 '+c.losses[1]+' 次，L2 '+c.losses[2]+' 次（开会后 '+c.lossAfterMeeting+'，吃过冰棒 '+c.lossAfterIce+'）';
+   if(full)check(c.losses[1]>1&&c.losses[2]>1&&c.lossAfterMeeting>0&&c.lossAfterIce>0,'真实战败并重试，状态完全还原：'+info);
+   else results.push('INFO '+info);
+  });
+  reset();const a=await run(SEEDS[0],0,false),b=await run(SEEDS[0],0,false);
+  check(same(a,b),'同一个种子结果可重现：'+a);
+ }catch(e){check(false,'ERR '+e.message)}
+ document.getElementById('out').textContent=results.join('\n');
+ document.title=results.some(s=>s.startsWith('FAIL'))?'FAIL':'PASS';
+})();
+</script>
