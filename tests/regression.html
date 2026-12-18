@@ -24,17 +24,43 @@ frame.onload=()=>{
   for(const days of [0,1,2,3]){
    Object.assign(S,{days,max:20+days*5});
    w.startLevel2();
-   Object.assign(S,{x:4,y:2,hp:1});
+   Object.assign(S,{x:4,y:2,hp:1});w.eval('clock=540');
    key('ArrowUp'); key(' ');
    const lost=S.lose;
    key('Enter');
    const reset=lost&&!S.lose&&S.hp===20+5*days&&S.boss.hp===40&&w.eval('clock')===535;
-   Object.assign(S,{x:4,y:2});
+   Object.assign(S,{x:4,y:2});w.eval('clock=540');
    key('ArrowUp'); key(' ');
    check(reset&&S.days===days&&40-S.boss.hp===6+days,'钓鱼 '+days+' 天，重试首击 '+(40-S.boss.hp));
   }
+  const text=()=>w.document.getElementById('msg').textContent;
+  const at=(y,minute)=>{w.startLevel2();Object.assign(S,{x:4,y});w.eval('clock='+minute)};
+  for(const minute of [0,539,540,1079,1080,1200]){
+   const open=minute>=540&&minute<1080,time=Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0');
+   at(2,minute);const before=JSON.stringify(S);key('ArrowUp');
+   check(open?S.mode==='battle':JSON.stringify(S)===before&&text().includes('魔王已下班'),time+(open?' 魔王上班，可以开打':' 魔王下班，不能开打'));
+   at(3,minute);key('ArrowDown');
+   check(S.y===3&&text().includes(open?'一往无前':'魔王也下班了')&&!/排在队伍|请进|再来/.test(text()),time+' 城内碰城门：留在城里，说城里的话');
+  }
+  at(3,1439);for(let i=0;i<541;i++)key(i%2?'ArrowLeft':'ArrowRight');
+  const bell=text();Object.assign(S,{x:4,y:2});key('ArrowUp');
+  check(bell.includes('魔王来上班了')&&S.mode==='battle','在城里过夜，9 点后能开打');
+  at(7,539);key('ArrowRight');check(text().includes('城门开了')&&text().includes('冰棒拿了吗？'),'9 点钟声提示拿冰棒');
+  at(5,538);key('ArrowUp');check(S.y===5&&text().includes('冰棒拿了吗？'),'开门前碰城门提示拿冰棒');
  }catch(e){results.push('ERR '+e)}
+ // 直接打开 #2：应与第一关钓满 3 天后进入第二关一致
+ frame.onload=()=>{
+  frame.onload=null;
+  try{
+   const w=frame.contentWindow,S=w.eval('S');
+   check(w.eval('level')===2&&S.days===3&&S.max===35&&S.hp===35,'直接打开 #2：钓鱼 '+S.days+' 天，HP '+S.hp+'/'+S.max);
+  }catch(e){results.push('ERR '+e)}
+  finish();
+ };
+ frame.src='../index.html?direct#2';
+};
+function finish(){
  document.getElementById('out').textContent=results.join('\n');
  document.title=results.every(s=>s.startsWith('PASS'))?'PASS':'FAIL';
-};
+}
 </script>

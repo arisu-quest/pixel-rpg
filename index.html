@@ -212,16 +212,20 @@ function startLevel2(){
 }
 function walk2(dx,dy){
  const nx=S.x+dx,ny=S.y+dy,ch=map[ny][nx];
+ const inside=S.y<4,open=clock>=540&&clock<1080; // 城门和魔王同一个营业时间
  if(ch=='#'||ch=='W')return;
  if(ch=='S'){say('告示牌：「魔王城 营业时间 9:00-18:00\n勇者请排队，叫号入场。」');return}
  if(ch=='G'){
-  if(clock<540){say('城门还没开。现在是'+Math.floor(clock/60)+':'+String(clock%60).padStart(2,'0')+'。\n爱丽丝排在队伍第一位！（走动会让时间过去）');return}
+  if(inside){say(open?'城门在身后关上了。\n勇者只能一往无前！':'城门关着，城里静悄悄的。魔王也下班了。\n（走动会让时间过去，9点魔王就来上班）');return}
+  if(clock<540){say('城门还没开。现在是'+Math.floor(clock/60)+':'+String(clock%60).padStart(2,'0')+'。\n爱丽丝排在队伍第一位！（走动会让时间过去）\n（进城就不能回头了。冰棒拿了吗？）');return}
   if(clock>=1080){say('告示牌：「魔王下班了。\n勇者请明早9点再来，按号入场。」');return}
   S.x=nx;S.y=ny-1;say('「1号勇者，请进。」\n城门开了！');return}
- if(ch=='K'){S.mode='battle';sel=0;say('魔王（上班中）出现了！\n魔王：「请问有预约吗？……算了，开始吧。」');return}
+ if(ch=='K'){
+  if(!open){say('办公桌空着，上面有张纸条：\n「魔王已下班。营业时间 9:00-18:00。」\n（走动会让时间过去，9点魔王就来上班）');return}
+  S.mode='battle';sel=0;say('魔王（上班中）出现了！\n魔王：「请问有预约吗？……算了，开始吧。」');return}
  S.x=nx;S.y=ny;clock=(clock+1)%(24*60);
  if(ch=='I'){map[ny][nx]='.';S.ice++;say('爱丽丝获得了蓝色冰棒！\n（回复 HP。味道……未知）')}
- else say(clock==540?'远处传来钟声：九点了，城门开了！':'');
+ else say(clock!=540?'':inside?'远处传来钟声：九点了，魔王来上班了！':'远处传来钟声：九点了，城门开了！\n（进城就不能回头了。冰棒拿了吗？）');
 }
 let sel=0;
 function say(t){M.textContent=t}
@@ -281,6 +285,6 @@ function key(k){
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){e.preventDefault();key(e.key)}});
 document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>key(b.dataset.k));
 setInterval(()=>{tick++;if(level==3)draw()},400);
-if(location.hash=='#3'){S.max=35;startLevel3()}else if(location.hash=='#2'){S.max=35;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
+if(location.hash=='#3'){S.max=35;startLevel3()}else if(location.hash=='#2'){S.max=35;S.days=3;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
 draw();
 </script></body></html>

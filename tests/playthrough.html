@@ -1,7 +1,8 @@
 <pre id="out">running</pre><iframe id="f" src="../index.html" width="700" height="600"></iframe>
 <script>
 const out=[],log=s=>out.push(s);
-f.onload=()=>{const w=f.contentWindow;w.Math.random=()=>0.5;
+f.onload=()=>{f.onload=null; // 只跑一次：战败后按 A 会重新加载游戏
+const w=f.contentWindow;w.Math.random=()=>0.5;
 const K=k=>w.key(k),D={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 const S=()=>w.eval('S'),M=()=>w.eval('map'),msg=()=>w.document.getElementById('msg').textContent;
 function goto(tx,ty,pass){ // 走到目标旁并朝目标按一下
@@ -16,16 +17,20 @@ try{
  goto(3,1,'.P');log('L1 村民 '+S().talked);
  for(let i=0;i<3;i++)goto(3,5,'.P');log('L1 钓鱼 '+S().days);
  goto(8,3,'.P');fight(0,20);log('L1 '+(S().won?'CLEAR':'FAIL '+msg()));
+ if(!S().won)throw '第一关没通关';
  K(' ');log('L2 level='+w.eval('level'));
  goto(3,5,'.I');while(w.eval('clock')<540){K('ArrowRight');K('ArrowLeft')}
  goto(4,4,'.I');log('L2 进城 y='+S().y);
  goto(4,1,'.I');for(let i=0;i<30&&S().mode=='battle';i++){w.eval('sel='+(S().meeting?0:(S().hp<10&&S().ice?1:0)));K(' ')}
  log('L2 '+(S().won?'CLEAR':'FAIL '+msg()));
+ if(!S().won)throw '第二关没通关';
  K(' ');log('L3 level='+w.eval('level'));
  goto(2,6,'.L');log('L3 告示 '+S().readNote);
  goto(7,6,'.L');log('L3 贝壳 '+S().shell);
  goto(4,4,'.L');w.eval('sel=0');K(' ');fight(1,3);log('L3 螃蟹 mode='+S().mode+' 剩'+M()[4].filter(c=>c=='R').length);
  goto(6,2,'.L');w.eval('sel=1');K(' ');fight(2,3);log('L3 '+(S().won?'CLEAR':'FAIL ')+' | '+msg());
 }catch(e){log('ERR '+e)}
-document.getElementById('out').textContent=out.join('\n');document.title='done'};
+document.getElementById('out').textContent=out.join('\n');
+// 三关都 CLEAR 且没有 FAIL/ERR 才算通过
+document.title=out.filter(s=>/^L[123] CLEAR/.test(s)).length==3&&!out.some(s=>/FAIL|^ERR/.test(s))?'PASS':'FAIL'};
 </script>
