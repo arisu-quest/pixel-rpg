@@ -1,0 +1,40 @@
+<pre id="out">running</pre>
+<iframe id="game" src="../index.html"></iframe>
+<script>
+const frame=document.getElementById('game'), results=[];
+frame.onload=()=>{
+ frame.onload=null;
+ const w=frame.contentWindow, S=w.eval('S'), key=w.key;
+ w.Math.random=()=>0.5;
+ function check(ok,label){results.push((ok?'PASS ':'FAIL ')+label)}
+ try{
+  for(const minute of [539,540,1079,1080,1081]){
+   w.startLevel2();
+   Object.assign(S,{x:4,y:5});
+   w.eval('clock='+minute);
+   key('ArrowUp');
+   const open=minute>=540&&minute<1080;
+   const msg=w.document.getElementById('msg').textContent;
+   check(S.y===(open?3:5)&&(minute<1080||msg.includes('魔王下班了')),
+    Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')+(open?' 开门':' 关门'));
+  }
+  w.eval("clock=1439");
+  key("ArrowRight");
+  check(w.eval("clock")===0,"午夜进入次日");
+  for(const days of [0,1,2,3]){
+   Object.assign(S,{days,max:20+days*5});
+   w.startLevel2();
+   Object.assign(S,{x:4,y:2,hp:1});
+   key('ArrowUp'); key(' ');
+   const lost=S.lose;
+   key('Enter');
+   const reset=lost&&!S.lose&&S.hp===20+5*days&&S.boss.hp===40&&w.eval('clock')===535;
+   Object.assign(S,{x:4,y:2});
+   key('ArrowUp'); key(' ');
+   check(reset&&S.days===days&&40-S.boss.hp===6+days,'钓鱼 '+days+' 天，重试首击 '+(40-S.boss.hp));
+  }
+ }catch(e){results.push('ERR '+e)}
+ document.getElementById('out').textContent=results.join('\n');
+ document.title=results.every(s=>s.startsWith('PASS'))?'PASS':'FAIL';
+};
+</script>
