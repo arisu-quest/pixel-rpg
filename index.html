@@ -38,6 +38,17 @@ const MAP2=[
 "#..I.....#",
 "#........#",
 "##########"];
+// 第三关：海边  ~ 海 . 沙滩 N 年假告示 R 跳舞的小螃蟹 D 度假的魔王(躺椅) U 遮阳伞 L 贝壳
+const MAP3=[
+"~~~~~~~~~~",
+"~~~~~~~~~~",
+"....U.D...",
+"..........",
+"RRRRRRRRRR",
+"..........",
+"..N....L..",
+"..........",
+".........."];
 let map=MAP.map(r=>r.split(''));
 let level=1,clock=8*60+55;
 let S={x:4,y:7,hp:20,max:20,pot:0,days:0,talked:false,mode:'walk',boss:{hp:30},queue:[],won:false,lose:false};
@@ -45,6 +56,7 @@ const T=16;
 function px(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
 function drawTile(ch,x,y){
  const X=x*T,Y=y*T;
+ if(level==3)return drawTile3(ch,X,Y);
  px(X,Y,T,T,'#3a8c3a'); px(X+3,Y+5,1,1,'#5c5');px(X+11,Y+10,1,1,'#5c5');
  if(level==2&&y<4){px(X,Y,T,T,'#4a2a3a');px(X,Y+15,T,1,'#3a1a2a');px(X+15,Y,1,T,'#3a1a2a')}
  if(ch=='W'){px(X,Y,T,T,'#666');px(X,Y+7,T,1,'#444');px(X+7,Y,1,7,'#444');px(X+3,Y+8,1,8,'#444')}
@@ -60,6 +72,22 @@ function drawTile(ch,x,y){
  if(ch=='C'){px(X+2,Y+2,12,14,'#555');px(X+5,Y+7,6,9,'#222')}
  if(ch=='B'&&!S.won&&level==1){px(X+2,Y+3,12,12,'#423');px(X+3,Y+1,2,3,'#ccc');px(X+11,Y+1,2,3,'#ccc');px(X+5,Y+7,2,2,'#f00');px(X+9,Y+7,2,2,'#f00');px(X+5,Y+11,6,1,'#fff')}
 }
+let tick=0;
+function crab(X,Y,f){const b=f?1:0;
+ px(X+3,Y+5+b,10,6,'#e64');px(X+1,Y+3-b,3,3,'#e64');px(X+12,Y+3+b,3,3,'#e64');
+ px(X+5,Y+6+b,1,1,'#000');px(X+10,Y+6+b,1,1,'#000');
+ for(let i=0;i<5;i++)px(X+3+i*2,Y+11+b,1,4-(i+f)%2,'#3c4'); // 草裙
+}
+function drawTile3(ch,X,Y){
+ px(X,Y,T,T,'#f2d98a');px(X+4,Y+6,1,1,'#d8b860');px(X+12,Y+11,1,1,'#d8b860');
+ if(ch=='~'){px(X,Y,T,T,'#2a8fe0');px(X+((tick*2+X)%12),Y+5,4,1,'#bef');px(X+(tick*3+Y)%10,Y+11,4,1,'#bef')}
+ if(ch=='N'){px(X+7,Y+8,2,8,'#6b3e1e');px(X+1,Y+1,14,8,'#fff');px(X+3,Y+3,10,1,'#e33');px(X+3,Y+6,7,1,'#000')}
+ if(ch=='R')crab(X,Y,(tick+X/16)%2|0);
+ if(ch=='U'){px(X+7,Y+5,1,11,'#888');px(X+1,Y+1,14,4,'#f55');px(X+4,Y+1,3,4,'#fff');px(X+10,Y+1,3,4,'#fff')}
+ if(ch=='D'){px(X,Y+10,16,3,'#39c');px(X+2,Y+13,1,3,'#888');px(X+13,Y+13,1,3,'#888');
+  if(!S.won){px(X+3,Y+3,10,8,'#423');px(X+4,Y+1,2,3,'#ccc');px(X+10,Y+1,2,3,'#ccc');px(X+4,Y+5,8,2,'#000');px(X+5,Y+9,6,1,'#fff')}} // 墨镜魔王
+ if(ch=='L'){px(X+5,Y+8,6,5,'#fbc');px(X+6,Y+7,4,1,'#fbc');px(X+7,Y+9,1,4,'#d89');px(X+9,Y+9,1,4,'#d89')}
+}
 function drawHero(){
  const X=S.x*T,Y=S.y*T;
  px(X+3,Y+1,10,12,'#1a1d3a'); // 长发
@@ -70,10 +98,12 @@ function drawHero(){
  px(X+12,Y+6,4,3,'#aaa');px(X+15,Y+7,1,1,'#4ff'); // 光之剑
 }
 function hud(){px(0,0,160,9,'rgba(0,0,0,.7)');g.fillStyle='#fff';g.font='7px monospace';
+ if(level==3){g.fillText('HP '+S.hp+'/'+S.max+' 贝壳x'+S.shell+' 舞步'+S.dance,2,7);return}
  if(level==2){const h=Math.floor(clock/60),m=clock%60;g.fillText('HP '+S.hp+'/'+S.max+' 冰棒x'+S.ice+' '+h+':'+(m<10?'0':'')+m,2,7);return}
  g.fillText('HP '+S.hp+'/'+S.max+'  药水x'+S.pot+'  钓鱼'+S.days+'天',2,7)}
 function drawBattle(){
  if(level==2)return drawBattle2();
+ if(level==3)return drawBattle3();
  px(0,0,160,144,'#102');
  for(let i=0;i<20;i++)px((i*37)%160,(i*53)%80,1,1,'#fff');
  // 大魔王
@@ -127,6 +157,54 @@ function battle2(){
  if(S.hp<=0){S.hp=0;S.lose=true;S.mode='walk';t+='\n爱丽丝倒下了……\n魔王：「明天9点再来吧。」'}
  say(t);
 }
+function drawBattle3(){
+ px(0,0,160,144,'#2a8fe0');px(0,60,160,84,'#f2d98a');
+ for(let i=0;i<6;i++)px((i*29+tick*3)%160,20+i*6,6,1,'#bef');
+ if(S.foe=='crab'){const X=64,Y=24,f=tick%2;
+  px(X+6,Y+12+f*2,20,12,'#e64');px(X+1,Y+6-f*2,7,6,'#e64');px(X+24,Y+6+f*2,7,6,'#e64');px(X+10,Y+14+f*2,2,2,'#000');px(X+20,Y+14+f*2,2,2,'#000');
+  for(let i=0;i<8;i++)px(X+6+i*3,Y+24+f*2,2,8-(i+f)%2*2,'#3c4');
+  g.fillStyle='#000';g.font='8px monospace';g.fillText('草裙小螃蟹 友好度 '+S.crabLove+'/3',30,78);
+ }else{
+  px(30,38,100,6,'#39c');px(52,10,40,30,'#423');px(56,2,6,10,'#ccc');px(82,2,6,10,'#ccc');px(58,18,28,6,'#000');px(64,32,16,2,'#fff');
+  px(100,30,2,30,'#a86'); // 魔王的钓竿
+  g.fillStyle='#000';g.font='8px monospace';g.fillText('魔王（年假中） 一起钓鱼 '+S.fishTogether+'/3',14,78);
+ }
+ g.fillStyle='#000';g.fillText('爱丽丝 HP '+S.hp+'/'+S.max,46,98);
+ const opts=['光之剑','跳舞','钓鱼'];
+ opts.forEach((o,i)=>{g.fillStyle=i==sel?'#c00':'#000';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
+}
+function battle3(){
+ if(S.foe=='crab'){
+  if(sel==0){say('光啊！……\n小螃蟹横着一跨步，躲开了。\n它们好像只是在跳舞。');return}
+  if(sel==2){say('爱丽丝在海边钓鱼……\n小螃蟹们围过来看。\n其中一只把草裙借给了爱丽丝。');return}
+  S.crabLove++;S.dance++;
+  if(S.crabLove<3){say(['爱丽丝跟着跳！左、左、右……\n小螃蟹：「咔嚓咔嚓！」（很开心）','爱丽丝转了一圈！\n小螃蟹们一起举起了钳子。'][S.crabLove-1]);return}
+  S.mode='walk';for(let x=0;x<10;x++)if(map[4][x]=='R')map[4][x]='.';
+  say('最后一个舞步，完美！\n小螃蟹们排成一列，跳着舞让开了路。\n爱丽丝获得了「草裙舞步」！');return}
+ if(sel==0){say('光啊！……\n魔王把遮阳伞转了个角度，光被挡住了。\n魔王：「年假期间，概不营业。」');return}
+ if(sel==1){S.dance++;say('爱丽丝跳起了草裙舞！\n魔王摘下墨镜鼓掌：「……学得真快。」\n远处的小螃蟹也在伴舞。');return}
+ S.fishTogether++;
+ if(S.fishTogether==1){say('爱丽丝在魔王旁边坐下，一起钓鱼。\n魔王：「第一天总是钓不到的。」\n……真的什么都没钓到。');return}
+ if(S.fishTogether==2){say('一起钓鱼第二天。\n魔王：「以前都是我等你钓鱼。」\n魔王：「这次换我陪你等。」');return}
+ S.won=true;S.mode='walk';
+ say('一起钓鱼第三天——两个人同时钓到了鱼！\n魔王：「好，年假过得很充实。」\n魔王：「假期结束再来打一场吧，我等你。」\n第三关通关！（这次谁也没有被打倒）');
+}
+function startLevel3(){
+ level=3;map=MAP3.map(r=>r.split(''));
+ Object.assign(S,{x:4,y:8,hp:S.max,shell:0,dance:0,mode:'walk',won:false,lose:false,crabLove:0,fishTogether:0,foe:''});
+ say('第三关：魔王的海边\n爱丽丝来到魔王城，城门上贴着纸条：「去海边了」。\n先看看沙滩上的告示吧。');
+}
+function walk3(dx,dy){
+ const nx=S.x+dx,ny=S.y+dy;if(ny<0||ny>8||nx<0||nx>9)return;const ch=map[ny][nx];
+ if(ch=='~'){say('海浪哗啦哗啦。\n（水太深了，过不去）');return}
+ if(ch=='U'){say('一把红白遮阳伞。\n伞柄上刻着：「魔王 私物」');return}
+ if(ch=='N'){S.readNote=true;say('告示：「魔王 年假中（12/18 - 1/3）\n有事请留言。急事也请留言。\n——海边躺椅处，勿扰」');return}
+ if(ch=='R'){S.mode='battle';S.foe='crab';sel=1;say('穿草裙的小螃蟹们挡住了路！\n它们……在跳舞？\n（也许可以一起跳）');return}
+ if(ch=='D'){S.mode='battle';S.foe='boss';sel=2;say('魔王（戴着墨镜）躺在躺椅上。\n魔王：「勇者啊，现在是年假。」\n魔王：「……不过钓鱼的话，可以一起。」');return}
+ S.x=nx;S.y=ny;
+ if(ch=='L'){map[ny][nx]='.';S.shell++;say('爱丽丝获得了粉色贝壳！\n贴在耳边，能听到海的声音。')}
+ else say('');
+}
 function startLevel2(){
  level=2;map=MAP2.map(r=>r.split(''));clock=8*60+55;
  Object.assign(S,{x:4,y:7,hp:S.max,ice:0,iceEaten:0,mode:'walk',boss:{hp:40},won:false,lose:false,meeting:false,metDone:false,waits:0,prog:0});
@@ -150,7 +228,7 @@ function draw(){
  if(S.mode=='battle'){drawBattle();return}
  for(let y=0;y<9;y++)for(let x=0;x<10;x++)drawTile(map[y][x],x,y);
  drawHero();hud();
- if(S.won){px(20,50,120,40,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText(level==1?'第一关 CLEAR!':'第二关 CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82);g.fillStyle='#fff';g.font='7px monospace';g.fillText(level==1?'按A进入第二关':'敬请期待第三关',50,88)}
+ if(S.won){px(20,50,120,40,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText(['','第一关','第二关','第三关'][level]+' CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82);g.fillStyle='#fff';g.font='7px monospace';g.fillText(level<3?'按A进入第'+['','二','三'][level]+'关':'敬请期待第四关',50,88)}
  if(S.lose){px(20,50,120,40,'#000');g.fillStyle='#f66';g.font='10px monospace';g.fillText('GAME OVER',50,68);g.fillStyle='#fff';g.font='7px monospace';g.fillText('按A再来一局',52,82)}
 }
 function walk(dx,dy){
@@ -183,18 +261,19 @@ function battle(){
  say(t);
 }
 function key(k){
- if(S.lose){if(k==' '||k=='Enter'){location.hash=level==2?'#2':'';location.reload()}return}
+ if(S.lose){if(k==' '||k=='Enter'){location.hash=level>1?'#'+level:'';location.reload()}return}
  if(S.mode=='battle'){
   if(k=='ArrowLeft')sel=(sel+2)%3;if(k=='ArrowRight')sel=(sel+1)%3;
-  if(k==' '||k=='Enter')(level==2?battle2:battle)();
- }else if(S.won){if(level==1&&(k==' '||k=='Enter'))startLevel2();
- }else{const w=level==2?walk2:walk;
+  if(k==' '||k=='Enter')(level==3?battle3:level==2?battle2:battle)();
+ }else if(S.won){if(k==' '||k=='Enter'){if(level==1)startLevel2();else if(level==2)startLevel3()}
+ }else{const w=level==3?walk3:level==2?walk2:walk;
   if(k=='ArrowUp')w(0,-1);if(k=='ArrowDown')w(0,1);if(k=='ArrowLeft')w(-1,0);if(k=='ArrowRight')w(1,0);
  }
  draw();
 }
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){e.preventDefault();key(e.key)}});
 document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>key(b.dataset.k));
-if(location.hash=='#2'){S.max=35;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
+setInterval(()=>{tick++;if(level==3)draw()},400);
+if(location.hash=='#3'){S.max=35;startLevel3()}else if(location.hash=='#2'){S.max=35;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
 draw();
 </script></body></html>
