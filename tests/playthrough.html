@@ -29,8 +29,13 @@ try{
  goto(7,6,'.L');log('L3 贝壳 '+S().shell);
  goto(4,4,'.L');w.eval('sel=0');K(' ');fight(1,3);log('L3 螃蟹 mode='+S().mode+' 剩'+M()[4].filter(c=>c=='R').length);
  goto(6,2,'.L');w.eval('sel=1');K(' ');fight(2,3);log('L3 '+(S().won?'CLEAR':'FAIL ')+' | '+msg());
+ if(!S().won)throw '第三关没通关';
+ K(' ');if(w.eval('level')!=4)throw '没有进入第四关';
+ goto(3,5,'.M');fight(0,2);
+ goto(6,2,'.M');fight(1,3);fight(0,3);
+ log('L4 '+(S().won&&S().photos==3?'CLEAR':'FAIL '+msg()));
 }catch(e){log('ERR '+e)}
 document.getElementById('out').textContent=out.join('\n');
-// 三关都 CLEAR 且没有 FAIL/ERR 才算通过
-document.title=out.filter(s=>/^L[123] CLEAR/.test(s)).length==3&&!out.some(s=>/FAIL|^ERR/.test(s))?'PASS':'FAIL'};
+// 四关都 CLEAR 且没有 FAIL/ERR 才算通过
+document.title=out.filter(s=>/^L[1234] CLEAR/.test(s)).length==4&&!out.some(s=>/FAIL|^ERR/.test(s))?'PASS':'FAIL'};
 </script>

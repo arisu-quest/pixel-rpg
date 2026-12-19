@@ -5,6 +5,7 @@
 - 第一关：出发
 - 第二关：魔王城（营业时间 9:00–18:00，下班就是下班）
 - 第三关：魔王放年假
+- [第四关：魔王去滑雪](https://arisu-quest.github.io/pixel-rpg/#4)
 
 在线玩：https://arisu-quest.github.io/pixel-rpg/
 

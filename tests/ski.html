@@ -1,0 +1,32 @@
+<meta charset="utf-8"><title>running</title>
+<pre id="out">running</pre><iframe id="game" src="../index.html#4"></iframe>
+<script>
+game.onload=()=>{
+ const w=game.contentWindow,s=w.eval('S'),results=[];
+ function check(ok,label){if(!ok)throw Error(label);results.push('PASS '+label)}
+ function keys(seq){for(const k of seq)w.key({U:'ArrowUp',L:'ArrowLeft',R:'ArrowRight',A:'Enter'}[k])}
+ try{
+  check(w.eval('level')==4&&s.hp==35&&!s.photos,'#4 直达');
+  keys('RRRULU');
+  check(s.foe=='H'&&s.ramen==1,'捡到札幌味噌拉面，遇到小雪人');
+  keys('ALAA');
+  check(s.hp==35&&!s.ramen&&s.foeHp==10,'拉面回复不超过上限，只能吃一次');
+  keys('RAUUUU');
+  check(s.foe=='B'&&s.mode=='battle','来到雪堆旁');
+  keys('LA');
+  check(s.foeHp==30&&!s.practice,'站稳前不能攻击');
+  keys('RALA');
+  check(s.photos==1&&s.practice==1&&s.foeHp==30,'拍完第一张仍不能攻击');
+  keys('LA');
+  check(s.practice==3&&w.eval('sel')==0,'教魔王站稳');
+  keys('AAA');
+  check(s.won&&s.hp==23,'站稳后可以交战并通关');
+  w.startLevel4();s.hp=4;keys('ULUA');
+  check(s.lose&&s.hp==0,'雪球反击导致战败');
+  keys('A');
+  check(!s.lose&&s.hp==35&&s.mode=='walk'&&!s.practice&&!s.photos&&w.eval('map[5][3]')=='O','重试还原雪场');
+  document.title='PASS';
+ }catch(e){results.push('FAIL '+e);document.title='FAIL'}
+ document.getElementById('out').textContent=results.join('\n');
+};
+</script>

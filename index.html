@@ -56,6 +56,7 @@ const T=16;
 function px(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
 function drawTile(ch,x,y){
  const X=x*T,Y=y*T;
+ if(level==4)return drawTile4(ch,X,Y);
  if(level==3)return drawTile3(ch,X,Y);
  px(X,Y,T,T,'#3a8c3a'); px(X+3,Y+5,1,1,'#5c5');px(X+11,Y+10,1,1,'#5c5');
  if(level==2&&y<4){px(X,Y,T,T,'#4a2a3a');px(X,Y+15,T,1,'#3a1a2a');px(X+15,Y,1,T,'#3a1a2a')}
@@ -98,11 +99,13 @@ function drawHero(){
  px(X+12,Y+6,4,3,'#aaa');px(X+15,Y+7,1,1,'#4ff'); // 光之剑
 }
 function hud(){px(0,0,160,9,'rgba(0,0,0,.7)');g.fillStyle='#fff';g.font='7px monospace';
+ if(level==4){g.fillText('HP '+S.hp+'/'+S.max+' 拉面x'+S.ramen+' 照片x'+S.photos,2,7);return}
  if(level==3){g.fillText('HP '+S.hp+'/'+S.max+' 贝壳x'+S.shell+' 舞步'+S.dance,2,7);return}
  if(level==2){const h=Math.floor(clock/60),m=clock%60;g.fillText('HP '+S.hp+'/'+S.max+' 冰棒x'+S.ice+' '+h+':'+(m<10?'0':'')+m,2,7);return}
  g.fillText('HP '+S.hp+'/'+S.max+'  药水x'+S.pot+'  钓鱼'+S.days+'天',2,7)}
 function drawBattle(){
  if(level==2)return drawBattle2();
+ if(level==4)return drawBattle4();
  if(level==3)return drawBattle3();
  px(0,0,160,144,'#102');
  for(let i=0;i<20;i++)px((i*37)%160,(i*53)%80,1,1,'#fff');
@@ -205,6 +208,130 @@ function walk3(dx,dy){
  if(ch=='L'){map[ny][nx]='.';S.shell++;say('爱丽丝获得了粉色贝壳！\n贴在耳边，能听到海的声音。')}
  else say('');
 }
+// 第四关：雪场  ^ 山峰 # 雪松 O 雪球 H 小雪人 M 拉面 B 魔王
+const MAP4=[
+"^^^^^^^^^^",
+"^^^^^^^^^^",
+"##....B.##",
+"#..M...###",
+"##......##",
+"###O##H###",
+"#......M.#",
+"#........#",
+"##########"];
+function startLevel4(){
+ level=4;sel=0;map=MAP4.map(r=>r.split(''));
+ Object.assign(S,{x:4,y:7,hp:S.max,ramen:0,flash:-1,photos:0,practice:0,mode:'walk',won:false,lose:false,foe:''});
+ say('第四关：魔王去滑雪\n年假结束了。魔王城门口贴着新的纸条。\n「说好打一场的。请来初级雪道。记得带相机。」');
+}
+function peaks(){
+ px(0,0,160,32,'#80c9ee');px(121,11,10,10,'#fff2bc');
+ for(const [cx,h] of [[8,18],[57,23],[107,18],[149,20],[32,16],[85,22]]){
+  for(let i=-h;i<=h;i++){
+   const d=Math.abs(i),y=32-h+d;
+   px(cx+i,y,1,h-d,i<0?'#829ad0':'#516fa9');
+   px(cx+i,y,1,Math.min(h-d,Math.max(0,12-d+i%4)),i<0?'#fff':'#c6e7ff');
+  }
+ }
+}
+function skier(fallen){
+ px(0,14,16,2,'#97bfdc');
+ px(1,13,14,1,'#e54a46');px(14,12,2,1,'#e54a46');
+ if(fallen){px(1,2,1,11,'#e54a46');px(2,1,1,2,'#e54a46')}
+ g.save();
+ if(fallen){g.translate(16,2);g.rotate(Math.PI/2)}
+ px(3,3,10,10,'#423');px(3,0,2,4,'#afb4cc');px(11,0,2,4,'#afb4cc');
+ px(4,5,8,3,'#25243d');px(5,6,2,1,'#ffb734');px(9,6,2,1,'#ffb734');
+ px(2,10,12,2,'#e54a46');px(0,8,3,2,'#e54a46');
+ g.restore();
+ if(fallen){px(3,11,12,3,'#fff');px(4,9,3,3,'#fff');px(9,3,5,2,'#fff');px(12,8,2,4,'#fff')}
+}
+function snowSprite(ch){
+ if(ch=='B'&&!S.won)skier(S.practice<3);
+ if(ch=='O'||ch=='H'){
+  px(2,14,12,2,'#97bfdc');px(2,8,12,5,'#fff');px(4,6,8,9,'#fff');
+  const y=ch=='O'?9:5;
+  if(ch=='H'){
+   px(4,3,8,6,'#fff');px(3,8,10,2,'#e54a46');px(10,10,2,3,'#e54a46');
+   px(4,1,8,3,'#37548c');px(6,0,4,1,'#37548c');px(8,6,3,1,'#f93');
+  }
+  px(5,y,1,2,'#234');px(10,y,1,2,'#234');
+ }
+ if(ch=='M'){
+  for(let i=4;i<=10;i+=3)px(i+tick%2,2,1,4,'#fff');
+  px(1,7,14,2,'#923');px(2,7,12,1,'#fc5');px(3,9,10,4,'#d44');
+  px(3,10,10,1,'#fff');px(5,13,6,2,'#923');
+ }
+}
+function drawTile4(ch,X,Y){
+ if(ch=='^'){if(!X&&!Y)peaks();return}
+ px(X,Y,16,16,'#d9f1ff');px(X+2,Y+5,3,1,'#fff');px(X+11,Y+12,2,1,'#bddcf2');
+ if(ch=='#'){
+  px(X+6,Y+12,4,4,'#604254');
+  for(let i=0;i<3;i++){
+   px(X+5-i*2,Y+3+i*4,6+i*4,3,'#266074');
+   px(X+5-i*2,Y+1+i*4,6+i*4,2,'#fff');
+  }
+ }
+ g.save();g.translate(X,Y);snowSprite(ch);g.restore();
+}
+function walk4(dx,dy){
+ const x=S.x+dx,y=S.y+dy,ch=map[y][x];
+ if(ch=='#'||ch=='^')return;
+ if('OHB'.includes(ch)){
+  S.mode='battle';S.foe=ch;S.target=[x,y];S.foeHp=ch=='B'?30:20;sel=ch=='B'?1:0;
+  say(ch=='B'?'雪堆：「勇者啊，帮我拍一张。」\n爱丽丝：「魔王先生在哪里？」\n雪堆：「……第一次滑雪。」':'遇到了'+(ch=='O'?'雪球！它越滚越大。':'小雪人！它的围巾比它长。')+'\n左右选择，A 确认。');return
+ }
+ S.x=x;S.y=y;
+ if(ch=='M'){map[y][x]='.';S.ramen++;say('获得了札幌味噌拉面！战斗中回复 20 HP。\n放进背包之前，爱丽丝检查了一下盖子。')}
+ else say('');
+}
+function skiOptions(){
+ return S.foe=='B'&&S.practice<3?['光之剑','拍照','教滑雪']:['光之剑','拍照','拉面'];
+}
+function drawBattle4(){
+ peaks();px(0,32,160,112,'#d9f1ff');
+ const boss=S.foe=='B',ready=!boss||S.practice==3;
+ g.save();g.translate(72,22);g.scale(4,4);snowSprite(S.foe);g.restore();
+ g.save();g.translate(9,40);g.scale(3,3);g.translate(-S.x*T,-S.y*T);drawHero();g.restore();
+ px(40,54,17,13,"#234");px(51,57,8,7,"#4cf");
+ if(tick==S.flash)px(60,54,7,12,'#fff');
+ g.fillStyle='#17365c';g.font='8px monospace';g.textAlign='center';
+ const name={O:'雪球',H:'小雪人',B:'魔王'}[S.foe];
+ g.fillText(name+(ready?' HP '+S.foeHp:' · 练习 '+S.practice+'/3')+'   照片 '+S.photos,80,96);
+ g.fillText('爱丽丝 HP '+S.hp+'/'+S.max+'   拉面 ×'+S.ramen,80,110);
+ skiOptions().forEach((o,i)=>{
+  px(4+52*i,118,48,19,i==sel?'#ab3547':'#335580');
+  g.fillStyle='#fff';g.fillText((i==sel?'▶ ':'')+o,28+52*i,131);
+ });
+ g.textAlign='start';
+}
+function battle4(){
+ const boss=S.foe=='B',action=skiOptions()[sel];
+ if(action=='拍照'){S.photos++;S.flash=tick}
+ if(boss&&S.practice<3){
+  if(sel==0){say('爱丽丝收起了剑。\n「等一下。至少要让对手从雪里出来。」');return}
+  if(!S.practice&&sel==2){say('魔王：「先拍一张吧。第一次只有一次。」');return}
+  S.practice=sel==2?3:S.practice+1;
+  if(S.practice==1){say('咔嚓！第一张，雪。\n魔王：「放大一点。左边那只角是我的。」');return}
+  if(S.practice==2){say('咔嚓！魔王又摔了一跤。\n这次，两只角都拍到了。');return}
+  say((sel==2?'爱丽丝：「膝盖弯一点。看着我。」':'咔嚓！这次，取景框里有一整只魔王。')+'\n魔王站稳了！\n「久等了，勇者。现在可以开打了。」');sel=0;return
+ }
+ if(sel==1){say(boss?'咔嚓！魔王保持着微笑。\n「勇者，拍好了就来吧。我快站不住了。」':'咔嚓！照片洗出来之前，请先不要融化。');return}
+ if(sel==2){
+  if(!S.ramen||S.hp==S.max){say(!S.ramen?'背包里没有拉面了。':'现在还吃不下。');return}
+  S.ramen--;S.hp=Math.min(S.max,S.hp+20);say('吃了札幌味噌拉面，暖和起来了。\n对手很有耐心地等爱丽丝喝完了汤。');return
+ }
+ S.foeHp-=10;
+ if(!S.foeHp){
+  S.mode='walk';const [x,y]=S.target;map[y][x]='.';
+  if(!boss){say(S.foe=='O'?'雪球滚到一旁，开始堆自己。':'小雪人鞠了一躬。围巾过了一会儿才跟上。');return}
+  S.won=true;say('第四关通关！魔王输了，可他一直站着。\n魔王：「第一张也请给我。」\n爱丽丝：「那张全是雪哦？」\n魔王：「嗯。雪上有你跑过来扶我的脚印。」');return
+ }
+ const damage=boss?6:4;S.hp=Math.max(0,S.hp-damage);
+ say('光之剑造成 10 点伤害！\n雪球飞了过来，爱丽丝 HP −'+damage+'。');
+ if(!S.hp){S.mode='walk';S.lose=true;say('爱丽丝也变成了雪堆。\n魔王伸出了手。「再来一次？」')}
+}
 function startLevel2(){
  level=2;sel=0;map=MAP2.map(r=>r.split(''));clock=8*60+55;
  Object.assign(S,{x:4,y:7,hp:S.max,ice:0,iceEaten:0,mode:'walk',boss:{hp:40},won:false,lose:false,meeting:false,metDone:false,waits:0,prog:0});
@@ -233,7 +360,7 @@ function draw(){
  if(S.mode=='battle'){drawBattle();return}
  for(let y=0;y<9;y++)for(let x=0;x<10;x++)drawTile(map[y][x],x,y);
  drawHero();hud();
- if(S.won){px(20,50,120,40,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText(['','第一关','第二关','第三关'][level]+' CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82);g.fillStyle='#fff';g.font='7px monospace';g.fillText(level<3?'按A进入第'+['','二','三'][level]+'关':'敬请期待第四关',50,88)}
+ if(S.won){px(20,50,120,48,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText(['','第一关','第二关','第三关','第四关'][level]+' CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82);g.fillStyle='#fff';g.font='7px monospace';g.fillText(level<4?'按A进入第'+['','二','三','四'][level]+'关':'敬请期待第五关',50,93)}
  if(S.lose){px(20,50,120,40,'#000');g.fillStyle='#f66';g.font='10px monospace';g.fillText('GAME OVER',50,68);g.fillStyle='#fff';g.font='7px monospace';g.fillText('按A再来一局',52,82)}
 }
 function walk(dx,dy){
@@ -268,23 +395,24 @@ function battle(){
 function key(k){
  if(S.lose){
   if(k==' '||k=='Enter'){
-   if(level==2){startLevel2();draw()}
+   if(level==4){startLevel4();draw()}
+   else if(level==2){startLevel2();draw()}
    else{location.hash=level>1?'#'+level:'';location.reload()}
   }
   return
  }
  if(S.mode=='battle'){
   if(k=='ArrowLeft')sel=(sel+2)%3;if(k=='ArrowRight')sel=(sel+1)%3;
-  if(k==' '||k=='Enter')(level==3?battle3:level==2?battle2:battle)();
- }else if(S.won){if(k==' '||k=='Enter'){if(level==1)startLevel2();else if(level==2)startLevel3()}
- }else{const w=level==3?walk3:level==2?walk2:walk;
+  if(k==' '||k=='Enter')(level==4?battle4:level==3?battle3:level==2?battle2:battle)();
+ }else if(S.won){if(k==' '||k=='Enter'){if(level==1)startLevel2();else if(level==2)startLevel3();else if(level==3)startLevel4()}
+ }else{const w=level==4?walk4:level==3?walk3:level==2?walk2:walk;
   if(k=='ArrowUp')w(0,-1);if(k=='ArrowDown')w(0,1);if(k=='ArrowLeft')w(-1,0);if(k=='ArrowRight')w(1,0);
  }
  draw();
 }
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){e.preventDefault();key(e.key)}});
 document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>key(b.dataset.k));
-setInterval(()=>{tick++;if(level==3)draw()},400);
-if(location.hash=='#3'){S.max=35;startLevel3()}else if(location.hash=='#2'){S.max=35;S.days=3;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
+setInterval(()=>{tick++;if(level>=3)draw()},400);
+if(location.hash=='#4'){S.max=35;startLevel4()}else if(location.hash=='#3'){S.max=35;startLevel3()}else if(location.hash=='#2'){S.max=35;S.days=3;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
 draw();
 </script></body></html>
