@@ -2,19 +2,54 @@
 <html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>勇者爱丽丝与很有耐心的魔王</title>
 <style>
-body{margin:0;background:#111;color:#fff;font-family:monospace;display:flex;flex-direction:column;align-items:center}
-canvas{image-rendering:pixelated;width:min(96vw,640px);border:4px solid #4cf;margin-top:8px;touch-action:none}
-#msg{width:min(96vw,640px);min-height:64px;background:#002;border:3px solid #fff;padding:8px;box-sizing:border-box;margin-top:6px;white-space:pre-line}
+body{margin:0;background:#111;color:#fff;font-family:"SF Mono","Cascadia Mono","Consolas","Noto Sans Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Micro Hei",sans-serif;display:flex;flex-direction:column;align-items:center}
+canvas{width:min(96vw,640px);aspect-ratio:160/144;height:auto;display:block;border:4px solid #4cf;margin-top:8px;touch-action:none}
+#msg{width:min(96vw,640px);min-height:64px;background:#002;border:3px solid #fff;padding:8px 10px;box-sizing:border-box;margin-top:6px;white-space:pre-line;font-size:15px;line-height:1.45}
 #pad{display:grid;grid-template-columns:repeat(3,56px);gap:4px;margin:8px}
 #pad button{height:48px;font-size:20px;background:#235;color:#fff;border:2px solid #4cf;border-radius:6px}
 </style></head><body>
-<canvas id="c" width="160" height="144"></canvas>
+<canvas id="c" width="640" height="576"></canvas>
 <div id="msg"></div>
 <div id="pad"><span></span><button data-k="ArrowUp">↑</button><span></span>
 <button data-k="ArrowLeft">←</button><button data-k=" ">A</button><button data-k="ArrowRight">→</button>
 <span></span><button data-k="ArrowDown">↓</button><span></span></div>
 <script>
-const c=document.getElementById('c'),g=c.getContext('2d'),M=document.getElementById('msg');
+const W=160,H=144;
+const c=document.getElementById('c'),sc=c.getContext('2d'),M=document.getElementById('msg');
+const pc=document.createElement('canvas');pc.width=W;pc.height=H;
+const g=pc.getContext('2d');
+const FONT_FAM='"SF Mono","Cascadia Mono","Consolas","Noto Sans Mono","DejaVu Sans Mono","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Micro Hei",sans-serif';
+let texts=[];
+function txt(str,x,y,size,col,opt){texts.push([str,x,y,size,col,opt||{}])}
+function syncCanvas(){
+ const dpr=Math.min(window.devicePixelRatio||1,3);
+ const cw=c.clientWidth||640,ch=c.clientHeight||Math.round(cw*H/W);
+ const bw=Math.max(W*4,Math.round(cw*dpr)),bh=Math.max(H*4,Math.round(ch*dpr));
+ if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh}
+}
+function present(){
+ syncCanvas();
+ sc.setTransform(1,0,0,1,0,0);
+ sc.imageSmoothingEnabled=false;
+ sc.clearRect(0,0,c.width,c.height);
+ sc.drawImage(pc,0,0,c.width,c.height);
+ const sx=c.width/W,sy=c.height/H;
+ for(const [str,x,y,size,col,o] of texts){
+  const pxSize=Math.round(size*sy);
+  const weight=o.bold===false?'':'700 ';
+  sc.font=weight+pxSize+'px '+FONT_FAM;
+  sc.textAlign=o.align||'left';
+  sc.textBaseline=o.baseline||'alphabetic';
+  const tx=Math.round(x*sx),ty=Math.round(y*sy),mw=o.maxW?Math.round(o.maxW*sx):undefined;
+  if(o.shadow!==false){
+   const d=Math.max(1,Math.round(sy*0.35));
+   sc.fillStyle=typeof o.shadow==='string'?o.shadow:'rgba(0,0,0,0.75)';
+   if(mw)sc.fillText(str,tx+d,ty+d,mw);else sc.fillText(str,tx+d,ty+d);
+  }
+  sc.fillStyle=col;
+  if(mw)sc.fillText(str,tx,ty,mw);else sc.fillText(str,tx,ty);
+ }
+}
 // 地图 10x9 格，16px
 // # 树 ~ 水 . 草 P 药水 V 村民 F 钓鱼点 B 魔王 C 城门
 const MAP=[
@@ -98,11 +133,12 @@ function drawHero(){
  px(X+4,Y-2,8,1,'#4ff'); // 光环
  px(X+12,Y+6,4,3,'#aaa');px(X+15,Y+7,1,1,'#4ff'); // 光之剑
 }
-function hud(){px(0,0,160,9,'rgba(0,0,0,.7)');g.fillStyle='#fff';g.font='7px monospace';
- if(level==4){g.fillText('HP '+S.hp+'/'+S.max+' 拉面x'+S.ramen+' 照片x'+S.photos,2,7);return}
- if(level==3){g.fillText('HP '+S.hp+'/'+S.max+' 贝壳x'+S.shell+' 舞步'+S.dance,2,7);return}
- if(level==2){const h=Math.floor(clock/60),m=clock%60;g.fillText('HP '+S.hp+'/'+S.max+' 冰棒x'+S.ice+' '+h+':'+(m<10?'0':'')+m,2,7);return}
- g.fillText('HP '+S.hp+'/'+S.max+'  药水x'+S.pot+'  钓鱼'+S.days+'天',2,7)}
+function hud(){px(0,0,160,10,'rgba(0,0,0,.72)');
+ const o={baseline:'middle',maxW:154};
+ if(level==4){txt('HP '+S.hp+'/'+S.max+'  拉面×'+S.ramen+'  照片×'+S.photos,3,5.2,6.6,'#fff',o);return}
+ if(level==3){txt('HP '+S.hp+'/'+S.max+'  贝壳×'+S.shell+'  舞步 '+S.dance,3,5.2,6.6,'#fff',o);return}
+ if(level==2){const h=Math.floor(clock/60),m=clock%60;txt('HP '+S.hp+'/'+S.max+'  冰棒×'+S.ice+'  '+h+':'+(m<10?'0':'')+m,3,5.2,6.6,'#fff',o);return}
+ txt('HP '+S.hp+'/'+S.max+'  药水×'+S.pot+'  钓鱼'+S.days+'天',3,5.2,6.6,'#fff',o)}
 function drawBattle(){
  if(level==2)return drawBattle2();
  if(level==4)return drawBattle4();
@@ -113,26 +149,27 @@ function drawBattle(){
  px(56,20,48,44,'#423');px(60,10,8,14,'#ccc');px(92,10,8,14,'#ccc');px(68,34,8,6,'#f00');px(86,34,8,6,'#f00');px(70,52,20,3,'#fff');
  // 小渔具（魔王也在等）
  px(108,40,2,24,'#a86');
- g.fillStyle='#fff';g.font='8px monospace';
- g.fillText('魔王 HP '+S.boss.hp,50,78);
- g.fillText('爱丽丝 HP '+S.hp+'/'+S.max,46,92);
+ txt('魔王 HP '+S.boss.hp,80,78,8,'#fff',{align:'center'});
+ txt('爱丽丝 HP '+S.hp+'/'+S.max,80,93,8,'#fff',{align:'center'});
  const opts=['光之剑','喝药水','钓鱼'];
- opts.forEach((o,i)=>{g.fillStyle=i==sel?'#4ff':'#fff';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
+ opts.forEach((o,i)=>txt((i==sel?'▶':'')+o,28+i*52,120,8,i==sel?'#4ff':'#fff',{align:'center'}));
 }
 function drawBattle2(){
  px(0,0,160,144,'#211');
  px(0,64,160,2,'#533');
  if(S.meeting){ // 魔王去开会了，桌上只有纸条
-  px(50,40,60,22,'#6b3e1e');px(64,26,32,16,'#ffd');g.fillStyle='#000';g.font='7px monospace';g.fillText('马上就好',66,37);
-  px(30,70,100,8,'#333');px(31,71,Math.floor(98*S.prog/100),6,'#4cf');g.fillStyle='#fff';g.fillText('会议进度 '+S.prog+'%',50,86);
+  px(50,40,60,22,'#6b3e1e');px(60,24,40,17,'#ffd');px(60,40,40,1,'#cb9');
+  txt('马上就好',80,32.5,6.8,'#222',{align:'center',baseline:'middle',shadow:false});
+  px(30,68,100,8,'#333');px(31,69,Math.floor(98*S.prog/100),6,'#4cf');
+  txt('会议进度 '+S.prog+'%',80,85,7.5,'#fff',{align:'center'});
  }else{
   px(56,20,48,44,'#423');px(60,10,8,14,'#ccc');px(92,10,8,14,'#ccc');px(68,34,8,6,'#f00');px(86,34,8,6,'#f00');px(70,52,20,3,'#fff');
   px(76,58,8,10,'#36f'); // 魔王的领带（上班中）
-  g.fillStyle='#fff';g.font='8px monospace';g.fillText('魔王 HP '+S.boss.hp,50,82);
+  txt('魔王 HP '+S.boss.hp,80,81,8,'#fff',{align:'center'});
  }
- g.fillStyle='#fff';g.font='8px monospace';g.fillText('爱丽丝 HP '+S.hp+'/'+S.max,46,98);
+ txt('爱丽丝 HP '+S.hp+'/'+S.max,80,99,8,'#fff',{align:'center'});
  const opts=S.meeting?['等待','吃冰棒','钓鱼']:['光之剑','吃冰棒','钓鱼'];
- opts.forEach((o,i)=>{g.fillStyle=i==sel?'#4ff':'#fff';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
+ opts.forEach((o,i)=>txt((i==sel?'▶':'')+o,28+i*52,120,8,i==sel?'#4ff':'#fff',{align:'center'}));
 }
 function battle2(){
  let t;
@@ -166,15 +203,15 @@ function drawBattle3(){
  if(S.foe=='crab'){const X=64,Y=24,f=tick%2;
   px(X+6,Y+12+f*2,20,12,'#e64');px(X+1,Y+6-f*2,7,6,'#e64');px(X+24,Y+6+f*2,7,6,'#e64');px(X+10,Y+14+f*2,2,2,'#000');px(X+20,Y+14+f*2,2,2,'#000');
   for(let i=0;i<8;i++)px(X+6+i*3,Y+24+f*2,2,8-(i+f)%2*2,'#3c4');
-  g.fillStyle='#000';g.font='8px monospace';g.fillText('草裙小螃蟹 友好度 '+S.crabLove+'/3',30,78);
+  txt('草裙小螃蟹 友好度 '+S.crabLove+'/3',80,78,7.8,'#1a1a1a',{align:'center',shadow:false,maxW:152});
  }else{
   px(30,38,100,6,'#39c');px(52,10,40,30,'#423');px(56,2,6,10,'#ccc');px(82,2,6,10,'#ccc');px(58,18,28,6,'#000');px(64,32,16,2,'#fff');
   px(100,30,2,30,'#a86'); // 魔王的钓竿
-  g.fillStyle='#000';g.font='8px monospace';g.fillText('魔王（年假中） 一起钓鱼 '+S.fishTogether+'/3',14,78);
+  txt('魔王（年假中） 一起钓鱼 '+S.fishTogether+'/3',80,78,7.4,'#1a1a1a',{align:'center',shadow:false,maxW:152});
  }
- g.fillStyle='#000';g.fillText('爱丽丝 HP '+S.hp+'/'+S.max,46,98);
+ txt('爱丽丝 HP '+S.hp+'/'+S.max,80,97,8,'#1a1a1a',{align:'center',shadow:false});
  const opts=['光之剑','跳舞','钓鱼'];
- opts.forEach((o,i)=>{g.fillStyle=i==sel?'#c00':'#000';g.fillText((i==sel?'▶':' ')+o,20+i*44,120)});
+ opts.forEach((o,i)=>txt((i==sel?'▶':'')+o,28+i*52,120,8,i==sel?'#b81d24':'#1a1a1a',{align:'center',shadow:false}));
 }
 function battle3(){
  if(S.foe=='crab'){
@@ -296,15 +333,13 @@ function drawBattle4(){
  g.save();g.translate(9,40);g.scale(3,3);g.translate(-S.x*T,-S.y*T);drawHero();g.restore();
  px(40,54,17,13,"#234");px(51,57,8,7,"#4cf");
  if(tick==S.flash)px(60,54,7,12,'#fff');
- g.fillStyle='#17365c';g.font='8px monospace';g.textAlign='center';
  const name={O:'雪球',H:'小雪人',B:'魔王'}[S.foe];
- g.fillText(name+(ready?' HP '+S.foeHp:' · 练习 '+S.practice+'/3')+'   照片 '+S.photos,80,96);
- g.fillText('爱丽丝 HP '+S.hp+'/'+S.max+'   拉面 ×'+S.ramen,80,110);
+ txt(name+(ready?' HP '+S.foeHp:' · 练习 '+S.practice+'/3')+'   照片 '+S.photos,80,95,7.6,'#17365c',{align:'center',shadow:false,maxW:152});
+ txt('爱丽丝 HP '+S.hp+'/'+S.max+'   拉面 ×'+S.ramen,80,109,7.6,'#17365c',{align:'center',shadow:false,maxW:152});
  skiOptions().forEach((o,i)=>{
   px(4+52*i,118,48,19,i==sel?'#ab3547':'#335580');
-  g.fillStyle='#fff';g.fillText((i==sel?'▶ ':'')+o,28+52*i,131);
+  txt((i==sel?'▶':'')+o,28+52*i,127.5,7.4,'#fff',{align:'center',baseline:'middle',maxW:44});
  });
- g.textAlign='start';
 }
 function battle4(){
  const boss=S.foe=='B',action=skiOptions()[sel];
@@ -357,11 +392,22 @@ function walk2(dx,dy){
 let sel=0;
 function say(t){M.textContent=t}
 function draw(){
- if(S.mode=='battle'){drawBattle();return}
+ texts=[];
+ if(S.mode=='battle'){drawBattle();present();return}
  for(let y=0;y<9;y++)for(let x=0;x<10;x++)drawTile(map[y][x],x,y);
  drawHero();hud();
- if(S.won){px(20,50,120,48,'#000');g.fillStyle='#ff4';g.font='10px monospace';g.fillText(['','第一关','第二关','第三关','第四关'][level]+' CLEAR!',40,68);g.fillText('邦邦卡邦！',48,82);g.fillStyle='#fff';g.font='7px monospace';g.fillText(level<4?'按A进入第'+['','二','三','四'][level]+'关':'敬请期待第五关',50,93)}
- if(S.lose){px(20,50,120,40,'#000');g.fillStyle='#f66';g.font='10px monospace';g.fillText('GAME OVER',50,68);g.fillStyle='#fff';g.font='7px monospace';g.fillText('按A再来一局',52,82)}
+ if(S.won){
+  px(16,48,128,50,'#000');px(16,48,128,1,'#ff4');px(16,97,128,1,'#ff4');px(16,48,1,50,'#ff4');px(143,48,1,50,'#ff4');
+  txt(['','第一关','第二关','第三关','第四关'][level]+' CLEAR!',80,62,9.2,'#ff4',{align:'center',baseline:'middle'});
+  txt('邦邦卡邦！',80,76,8.8,'#ff4',{align:'center',baseline:'middle'});
+  txt(level<4?'按 A 进入第'+['','二','三','四'][level]+'关':'敬请期待第五关',80,90,6.8,'#fff',{align:'center',baseline:'middle'});
+ }
+ if(S.lose){
+  px(16,50,128,42,'#000');px(16,50,128,1,'#f66');px(16,91,128,1,'#f66');px(16,50,1,42,'#f66');px(143,50,1,42,'#f66');
+  txt('GAME OVER',80,65,9.6,'#f66',{align:'center',baseline:'middle'});
+  txt('按 A 再来一局',80,81,7,'#fff',{align:'center',baseline:'middle'});
+ }
+ present();
 }
 function walk(dx,dy){
  const nx=S.x+dx,ny=S.y+dy,ch=map[ny][nx];
@@ -411,6 +457,7 @@ function key(k){
  draw();
 }
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key)){e.preventDefault();key(e.key)}});
+addEventListener('resize',draw);
 document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>key(b.dataset.k));
 setInterval(()=>{tick++;if(level>=3)draw()},400);
 if(location.hash=='#4'){S.max=35;startLevel4()}else if(location.hash=='#3'){S.max=35;startLevel3()}else if(location.hash=='#2'){S.max=35;S.days=3;startLevel2()}else say('勇者爱丽丝的冒险开始了！\n方向键移动，空格/A 确认。先去找村民说话吧。');
